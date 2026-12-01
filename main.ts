@@ -54,8 +54,19 @@ if (!png.subarray(0, 8).equals(PNG_MAGIC)) {
 }
 const width = png.readUInt32BE(16);
 const height = png.readUInt32BE(20);
-if (width > 1024 || height > 1024) {
+if (width === 0 || height === 0 || width > 1024 || height > 1024) {
   process.stderr.write(`cutest-cat: PNG is ${width}x${height}, over the 1024x1024 gate\n`);
+  process.exit(1);
+}
+// Whole-PNG check: the first chunk must be IHDR and the file must end
+// with a complete IEND chunk, so a truncated PNG never ships as an entry.
+if (png.length < 33 || png.toString('ascii', 12, 16) !== 'IHDR') {
+  process.stderr.write('cutest-cat: decoded bytes have no IHDR chunk\n');
+  process.exit(1);
+}
+const iend = png.subarray(png.length - 12);
+if (iend.readUInt32BE(0) !== 0 || iend.toString('ascii', 4, 8) !== 'IEND') {
+  process.stderr.write('cutest-cat: decoded PNG is truncated, no IEND chunk\n');
   process.exit(1);
 }
 
